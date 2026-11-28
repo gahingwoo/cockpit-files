@@ -2,6 +2,15 @@
 import cockpit from 'cockpit';
 import type { FileInfo } from 'cockpit/fsinfo.ts';
 
+// The group with gid 0 is "root" on Linux, but "wheel" on macOS and the BSDs.
+// Look up its name once, so that we don't offer an ownership that doesn't exist.
+let root_group = 'root';
+cockpit.spawn(["getent", "group", "0"], { err: "ignore" })
+        .then(output => {
+            root_group = output.split(':')[0] || root_group;
+        })
+        .catch(err => console.warn("Cannot look up the name of group 0:", err));
+
 // Determine the potential ownerships that a new item created in a particular
 // directory might have, in case we have admin access.  If superuser mode is
 // disabled, it's all a moot point, since we don't have any choice (in which
@@ -28,7 +37,7 @@ export function get_owner_candidates(info: FileInfo) {
     }
 
     // If we're authenticated as the superuser, we can do root:root as well.
-    candidates.add(`root:${setgid || 'root'}`);
+    candidates.add(`root:${setgid || root_group}`);
 
     // The last option is always available: create as the normal user.  In case
     // of something inside of the user's home directory, this was probably the
